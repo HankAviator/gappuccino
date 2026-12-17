@@ -37,15 +37,14 @@ final class ReviewAvailability {
                             || !FeatureFlags.isEnabled(FeatureFlags.RECONCILE_CHANGES)) return;
                     int id = account.getInt(call.args[1]);
                     if (id < 0) return;
-                    // Reuse the existing worker thread and refresh events. No polling,
-                    // database writes, or second query when the native result is recognized.
+                    // Reuse Photos' worker thread and refresh events without polling.
                     Object query = args.newInstance(id, collections.invoke(null, id));
                     Object availability = HookRuntime.invokeOriginalMethod(load,
                             worker.newInstance(AVAILABILITY_LOADER), new Object[]{call.args[0], query});
                     int visibility = chipVisibility(id, String.valueOf(availability));
                     if (visibility == 0) return;
                     call.setResult(result.newInstance(id, visibility));
-                    OutOfSyncUiReconciler.log("native pending changes: " + (visibility == SHOW_CHIP));
+                    if (visibility == HIDE_CHIP) RemoteTrash.check(context, loader, id);
                 }
             });
             OutOfSyncUiReconciler.log("native review availability installed");
