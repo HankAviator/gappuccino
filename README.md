@@ -61,7 +61,7 @@ including unfamiliar Compose layouts or offer wording, retain their original UI.
 
 ## Compatibility
 
-- Chrome's switch skips the file-type confirmation through Chrome's own acceptance callback. Safe Browsing scans, malware-block recovery, enterprise-policy warnings and other download dialogs retain their original behavior. Restart Chrome after changing the switch.
+- Chrome's switch accepts file-type, website-trust and insecure-transfer confirmations through Chrome's own completion callbacks. Duplicate-file and save-location dialogs retain their original behavior. Safe Browsing scans, malware-block recovery, enterprise-policy warnings and other download dialogs retain their original behavior. Restart Chrome after changing the switch.
 - Google Search, Play Store approval skipping, and Phone disclosure suppression discover compatible implementations automatically. Unsupported implementations retain their original behavior.
 - Phone notification routing uses stable Android pending-intent factories: Answer can stay in the current app, while tapping the notification opens the call screen. Recording eligibility currently supports `236.0.969488611-pixel` and `240.0.986973448-pixel`. HyperOS's separate call UI may still appear.
 - Recording disclosure suppression defaults off; actual call audio has not been verified.

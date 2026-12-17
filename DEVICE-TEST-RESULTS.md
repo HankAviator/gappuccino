@@ -486,6 +486,23 @@ to activate both through normal process startup. APK SHA256:
 50B641BED79B77DDDE73FEB4C299D696553E8E9147D9FD7D6238FB9BBF942088.
 Build evidence stays local under ignored work/no-hot-reload/.
 
+## 0.2.6 — Chrome download trust confirmations (25 October 2026)
+
+The installed Chrome 156.0.8078.47 moved its dangerous-dialog histogram into a
+same-class helper. Discovery now follows that exact helper contract and discovers
+the callback method by signature. Both file-type and website-trust confirmations
+use Chrome's positive result. A separate, uniquely matched native bridge adapter
+accepts insecure-transfer warnings. Duplicate-file, save-location, policy and
+other download dialogs are unchanged. Unsupported contracts retain native UI.
+
+67 unit tests passed with zero failures/errors. Offline build and lint passed
+(0 errors, 12 warnings). Static discovery against the installed base/split APKs
+resolved exactly one common confirmation method and one insecure callback adapter.
+Version 0.2.6/code22 was installed and Chrome restarted. Actual download behavior
+has not been verified live. APK SHA256:
+CD84C6C31C9632AC3FD7176022154691EC7D8A417CB73DA755C7DC17F09417BD.
+Diagnostic APKs, captures and build logs remain local under ignored work/.
+
 ## Photos coordinate links opening Amap directions (19 November 2026)
 
 Reproduced Photos' Open in map action opening Amap's driving-route planner.

@@ -7,8 +7,8 @@ android {
         applicationId = "io.github.hankaviator.gappuccino"
         minSdk = 32
         targetSdk = 37
-        versionCode = 21
-        versionName = "0.2.5"
+        versionCode = 22
+        versionName = "0.2.6"
     }
     buildTypes {
         release { isMinifyEnabled = false; signingConfig = signingConfigs.getByName("debug") }

@@ -10,6 +10,8 @@ import io.github.hankaviator.gappuccino.runtime.*;
 final class ChromeDownloadHook {
     private static final String BRIDGE = "org.chromium.chrome.browser.download.DangerousDownloadDialogBridge";
     private static boolean attempted;
+    private static boolean insecureAttempted;
+    private static ChromeInsecureDownloadDiscovery.Mapping insecureMapping;
     static void install() {
         Reflection.findAndHookMethod(Application.class, "attach", Context.class, new Callback() {
             @Override protected void afterHookedMethod(MethodHookParam call) {
@@ -28,7 +30,40 @@ final class ChromeDownloadHook {
                         }
                     });
                     HookRuntime.log("Gappuccino: Chrome download confirmation trigger installed");
+                    installInsecure(context, chromeLoader);
                 } catch (Throwable error) { HookRuntime.log("Gappuccino: Chrome download confirmation unavailable: " + error); }
+            }
+        });
+    }
+    private static boolean enabled(){
+        return new HookPreferences(BuildConfig.APPLICATION_ID,FeatureSettings.FILE).getBoolean("chrome_skip_download_confirmation",true);
+    }
+    private static List<File> apks(Context context){
+        var info=context.getApplicationInfo();List<File> files=new ArrayList<>();files.add(new File(info.sourceDir));
+        if(info.splitSourceDirs!=null)for(String path:info.splitSourceDirs)files.add(new File(path));return files;
+    }
+    private static void installInsecure(Context context,ClassLoader loader){
+        Class<?> bridge=Reflection.findClassIfExists(className(ChromeInsecureDownloadDiscovery.BRIDGE),loader);
+        if(bridge==null)return;
+        HookRuntime.hookAllMethods(bridge,"showDialog",new Callback(){
+            @Override protected void beforeHookedMethod(MethodHookParam call)throws Throwable{
+                if(!enabled())return;
+                synchronized(ChromeDownloadHook.class){
+                    if(!insecureAttempted){insecureAttempted=true;
+                        try{insecureMapping=ChromeInsecureDownloadDiscovery.resolve(ChromeDownloadDiscovery.loadClasses(apks(context)));}
+                        catch(Throwable error){HookRuntime.log("Gappuccino: insecure download adapter unavailable: "+error);}
+                    }
+                }
+                var map=insecureMapping;if(map==null)return;
+                Class<?> adapter=Class.forName(className(map.adapter()),false,loader);
+                Constructor<?> constructor=adapter.getDeclaredConstructor();constructor.setAccessible(true);
+                Object callback=constructor.newInstance();
+                Field owner=adapter.getDeclaredField(map.bridgeField());owner.setAccessible(true);owner.set(callback,call.thisObject);
+                Field token=adapter.getDeclaredField(map.callbackField());token.setAccessible(true);token.setLong(callback,(Long)call.args[map.callbackArgument()]);
+                Method result=adapter.getDeclaredMethod(map.resultMethod(),Object.class);result.setAccessible(true);
+                call.setResult(null);
+                try{result.invoke(callback,Boolean.TRUE);}catch(InvocationTargetException error){HookRuntime.log(error.getCause());}
+                HookRuntime.log("Gappuccino: accepted Chrome insecure-site download confirmation");
             }
         });
     }
@@ -49,10 +84,9 @@ final class ChromeDownloadHook {
                     default -> Class.forName(className(p), false, loader); };
             }
             Method show = owner.getDeclaredMethod(mapping.method(), params);
-            Method result = params[mapping.callback()].getMethod("onResult", Object.class);
+            Method result = params[mapping.callback()].getMethod(mapping.callbackMethod(), Object.class);
             HookRuntime.hookMethod(show, new Callback() {
                 @Override protected void beforeHookedMethod(MethodHookParam call) throws Throwable {
-                    if (mapping.dangerous() >= 0 && !Boolean.TRUE.equals(call.args[mapping.dangerous()])) return;
                     if (!new HookPreferences(BuildConfig.APPLICATION_ID, FeatureSettings.FILE).getBoolean("chrome_skip_download_confirmation", true)) return;
                     Object callback = call.args[mapping.callback()];
                     if (callback == null) return;
@@ -61,7 +95,7 @@ final class ChromeDownloadHook {
                     call.setResult(null);
                     try { result.invoke(callback, ChromeDownloadDiscovery.accepted(mapping.result())); }
                     catch (InvocationTargetException error) { HookRuntime.log(error.getCause()); }
-                    HookRuntime.log("Gappuccino: accepted Chrome file-type download confirmation");
+                    HookRuntime.log("Gappuccino: accepted Chrome file/site download confirmation");
                 }
             });
             HookRuntime.log("Gappuccino: Chrome download confirmation discovered (" + mapping.result() + ")");

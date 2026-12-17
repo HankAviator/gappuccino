@@ -66,4 +66,29 @@ public class ChromeDownloadDiscoveryTest {
         p = signature(true); p.set(3, "I"); assertFalse(ChromeDownloadDiscovery.shape(p));
         p = signature(true); p.add("Z"); assertFalse(ChromeDownloadDiscovery.shape(p));
     }
+    @Test public void outlinedHistogramAndRenamedCallbackMatchInstalledChromeOptimization() {
+        String owner="Lrenamed/Dialog;",controller="Lrenamed/Controller;";
+        var show=method(owner,"show",signature(true),List.of(
+                new ImmutableInstruction21c(Opcode.NEW_INSTANCE,0,new ImmutableTypeReference(controller)),
+                new ImmutableInstruction35c(Opcode.INVOKE_STATIC,2,0,1,0,0,0,
+                        new ImmutableMethodReference(owner,"record",List.of("I","Z"),"V"))));
+        var helper=method(owner,"record",List.of("I","Z"),List.of(
+                new ImmutableInstruction21c(Opcode.CONST_STRING,0,new ImmutableStringReference(ChromeDownloadDiscovery.MARKER))));
+        var click=method(controller,"click",List.of(),List.of(
+                new ImmutableInstruction35c(Opcode.INVOKE_STATIC,1,0,0,0,0,0,
+                        new ImmutableMethodReference("Ljava/lang/Integer;","valueOf",List.of("I"),"Ljava/lang/Integer;")),
+                new ImmutableInstruction35c(Opcode.INVOKE_INTERFACE,2,0,1,0,0,0,
+                        new ImmutableMethodReference(ChromeDownloadDiscovery.CALLBACK,"v",List.of("Ljava/lang/Object;"),"V"))));
+        var dialog=new ImmutableClassDef(owner,1,"Ljava/lang/Object;",List.of(),null,Set.of(),List.of(),List.of(show,helper));
+        var result=ChromeDownloadDiscovery.resolveClasses(Map.of(owner,dialog,controller,type(controller,click)));
+        assertEquals("show",result.method());assertEquals("v",result.callbackMethod());
+        assertEquals(ChromeDownloadDiscovery.Result.INTEGER,result.result());
+    }
+    @Test public void unrelatedOwnersHistogramCannotQualifyDialog() {
+        String owner="Lrenamed/Dialog;",other="Lrenamed/Other;";
+        var show=method(owner,"show",signature(true),List.of(new ImmutableInstruction35c(Opcode.INVOKE_STATIC,0,0,0,0,0,0,
+                new ImmutableMethodReference(other,"record",List.of(),"V"))));
+        var helper=method(other,"record",List.of(),List.of(new ImmutableInstruction21c(Opcode.CONST_STRING,0,new ImmutableStringReference(ChromeDownloadDiscovery.MARKER))));
+        assertThrows(IllegalStateException.class,()->ChromeDownloadDiscovery.resolveClasses(Map.of(owner,type(owner,show),other,type(other,helper))));
+    }
 }
