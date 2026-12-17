@@ -145,12 +145,21 @@ final class OutOfSyncUiReconciler {
             restoreChip(chip);
             return;
         }
+        if (automaticChip.get() != null) {
+            SCHEDULED_CHIPS.remove(chip);
+            return;
+        }
         automaticReviewStarted = SystemClock.elapsedRealtime();
         actionsThisReview = 0;
         automaticChip = new WeakReference<>(chip);
         if (!AutomaticReviewWindow.clickChip(chip)) {
-            automaticReviewStarted = 0L;
-            restoreChip(chip);
+            onAutomaticReviewAbandoned();
+        } else {
+            chip.postDelayed(() -> {
+                if (automaticChip.get() == chip && AutomaticReviewWindow.launchExpired()) {
+                    onAutomaticReviewAbandoned();
+                }
+            }, 5100L);
         }
     }
 
@@ -268,7 +277,7 @@ final class OutOfSyncUiReconciler {
         }
         if (activity != null && AutomaticReviewWindow.canFinish(activity)
                 && activity.getClass().getName().contains(".outofsync.ui.")) {
-            automaticReviewStarted = 0L;
+            releaseReview();
             log("Photos review completed; closing automatic review");
             activity.finish();
             activity.overridePendingTransition(0, 0);
@@ -283,15 +292,19 @@ final class OutOfSyncUiReconciler {
     }
 
     static void onAutomaticReviewAbandoned() {
+        View chip = automaticChip.get();
+        releaseReview();
+        if (chip != null) chip.postDelayed(() -> restoreChip(chip), 250L);
+    }
+
+    static void releaseReview() {
         automaticReviewStarted = 0L;
         actionsThisReview = 0;
         pendingCard.clear();
         CLICKED_BUTTONS.clear();
         View chip = automaticChip.get();
         automaticChip.clear();
-        if (chip != null) {
-            chip.postDelayed(() -> restoreChip(chip), 250L);
-        }
+        if (chip != null) SCHEDULED_CHIPS.remove(chip);
     }
 
     static void watchForCompletedReview(Activity activity) {

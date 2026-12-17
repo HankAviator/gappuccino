@@ -105,7 +105,9 @@ final class AutomaticReviewWindow {
         Reflection.findAndHookMethod(Activity.class, "onDestroy", new Callback() {
             @Override
             protected void afterHookedMethod(MethodHookParam param) {
-                STATES.remove((Activity) param.thisObject);
+                if (STATES.remove((Activity) param.thisObject) != null) {
+                    OutOfSyncUiReconciler.releaseReview();
+                }
             }
         });
     }
@@ -118,6 +120,10 @@ final class AutomaticReviewWindow {
             pendingLaunchDeadline = 0L;
         }
         return accepted;
+    }
+
+    static boolean launchExpired() {
+        return pendingLaunchDeadline != 0L && SystemClock.elapsedRealtime() > pendingLaunchDeadline;
     }
 
     static boolean isHidden(Activity activity) {
